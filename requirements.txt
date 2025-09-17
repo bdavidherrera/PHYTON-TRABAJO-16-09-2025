@@ -1,0 +1,2 @@
+# Dependencias para MiniSIGA GUI
+matplotlib>=3.5.0
