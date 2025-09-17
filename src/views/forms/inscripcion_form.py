@@ -14,6 +14,14 @@ class InscripcionForm(BaseView):
         self.result = False
         self.estudiantes = []
         self.cursos = []
+        self.window = None
+        
+        # Debug: Verificar que el controlador esté disponible
+        print(f"Inicializando formulario de inscripción")
+        print(f"Controlador disponible: {self.controller is not None}")
+        if self.controller:
+            print(f"Tipo de controlador: {type(self.controller)}")
+        
         self.create_window()
     
     def create_window(self):
@@ -25,10 +33,16 @@ class InscripcionForm(BaseView):
         self.window.transient(self.parent)
         self.window.grab_set()
         
+        # Configurar evento de cierre
+        self.window.protocol("WM_DELETE_WINDOW", self.cancel)
+        
         self.create_widgets()
     
     def create_widgets(self):
         """Crea los widgets del formulario"""
+        if not self.window:
+            return
+            
         # Frame principal
         main_frame = ttk.Frame(self.window)
         main_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
@@ -49,12 +63,16 @@ class InscripcionForm(BaseView):
         form_grid = ttk.Frame(form_frame)
         form_grid.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
         
+        # Variables del formulario
+        self.estudiante_var = tk.StringVar()
+        self.curso_var = tk.StringVar()
+        self.fecha_var = tk.StringVar()
+        
         # Campos del formulario
         row = 0
         
         # Estudiante
         ttk.Label(form_grid, text="Estudiante *:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.estudiante_var = tk.StringVar()
         self.estudiante_combo = ttk.Combobox(
             form_grid, 
             textvariable=self.estudiante_var, 
@@ -77,7 +95,6 @@ class InscripcionForm(BaseView):
         
         # Curso
         ttk.Label(form_grid, text="Curso *:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.curso_var = tk.StringVar()
         self.curso_combo = ttk.Combobox(
             form_grid, 
             textvariable=self.curso_var, 
@@ -103,7 +120,6 @@ class InscripcionForm(BaseView):
         fecha_frame = ttk.Frame(form_grid)
         fecha_frame.grid(row=row, column=1, sticky=tk.W, pady=5, padx=(10, 0))
         
-        self.fecha_var = tk.StringVar()
         self.fecha_entry = ttk.Entry(fecha_frame, textvariable=self.fecha_var, width=15)
         self.fecha_entry.pack(side=tk.LEFT)
         
@@ -170,29 +186,90 @@ class InscripcionForm(BaseView):
             self.set_today_date()
         
         # Focus inicial
-        self.estudiante_combo.focus()
+        if hasattr(self, 'estudiante_combo') and self.estudiante_combo:
+            self.estudiante_combo.focus()
+    
+    def set_controller(self, controller):
+        """Establece el controlador manualmente"""
+        self.controller = controller
+        print(f"Controlador establecido: {controller is not None}")
+        if controller:
+            print(f"Recargando datos con nuevo controlador...")
+            self.load_initial_data()
     
     def load_initial_data(self):
         """Carga los datos iniciales (estudiantes y cursos)"""
         if not self.controller:
+            print("Error: No hay controlador disponible")
             return
         
         try:
+            print("Cargando datos iniciales...")
+            
             # Cargar estudiantes
-            self.estudiantes = self.controller.get_all_students()
-            estudiantes_values = [f"{e.nombres} {e.apellidos} ({e.documento})" for e in self.estudiantes]
-            self.estudiante_combo['values'] = estudiantes_values
+            try:
+                estudiantes = self.controller.get_all_students()
+                print(f"Estudiantes obtenidos: {len(estudiantes) if estudiantes else 0}")
+                
+                if estudiantes and len(estudiantes) > 0:
+                    self.estudiantes = estudiantes
+                    estudiantes_values = []
+                    
+                    for e in estudiantes:
+                        if e and hasattr(e, 'nombres') and hasattr(e, 'apellidos') and hasattr(e, 'documento'):
+                            estudiantes_values.append(f"{e.nombres} {e.apellidos} ({e.documento})")
+                    
+                    self.estudiante_combo['values'] = tuple(estudiantes_values)
+                    print(f"Combo estudiantes configurado con {len(estudiantes_values)} opciones")
+                else:
+                    self.estudiantes = []
+                    self.estudiante_combo['values'] = ()
+                    print("No se encontraron estudiantes")
+                    
+            except Exception as e:
+                print(f"Error al cargar estudiantes: {e}")
+                self.estudiantes = []
+                self.estudiante_combo['values'] = ()
             
             # Cargar cursos
-            self.cursos = self.controller.get_all_courses()
-            cursos_values = [f"{c.codigo} - {c.nombre} ({c.creditos} créditos)" for c in self.cursos]
-            self.curso_combo['values'] = cursos_values
-            
+            try:
+                cursos = self.controller.get_all_courses()
+                print(f"Cursos obtenidos: {len(cursos) if cursos else 0}")
+                
+                if cursos and len(cursos) > 0:
+                    self.cursos = cursos
+                    cursos_values = []
+                    
+                    for c in cursos:
+                        if c and hasattr(c, 'codigo') and hasattr(c, 'nombre') and hasattr(c, 'creditos'):
+                            cursos_values.append(f"{c.codigo} - {c.nombre} ({c.creditos} créditos)")
+                    
+                    self.curso_combo['values'] = tuple(cursos_values)
+                    print(f"Combo cursos configurado con {len(cursos_values)} opciones")
+                else:
+                    self.cursos = []
+                    self.curso_combo['values'] = ()
+                    print("No se encontraron cursos")
+                    
+            except Exception as e:
+                print(f"Error al cargar cursos: {e}")
+                self.cursos = []
+                self.curso_combo['values'] = ()
+                
+            # Forzar actualización de los widgets
+            self.estudiante_combo.update()
+            self.curso_combo.update()
+            print("Datos iniciales cargados completamente")
+                
         except Exception as e:
+            print(f"Error general al cargar datos: {e}")
             self.show_error("Error", f"Error al cargar datos: {str(e)}")
     
     def load_inscription_data(self):
         """Carga los datos de la inscripción para edición"""
+        if not self.inscripcion or not self.controller:
+            return
+            
         try:
             # Buscar estudiante
             estudiante = self.controller.get_student_by_id(self.inscripcion.estudiante_id)
@@ -209,7 +286,8 @@ class InscripcionForm(BaseView):
                 self.on_course_selected()
             
             # Establecer fecha
-            self.fecha_var.set(self.inscripcion.fecha_inscripcion)
+            if hasattr(self.inscripcion, 'fecha_inscripcion'):
+                self.fecha_var.set(self.inscripcion.fecha_inscripcion)
             
         except Exception as e:
             self.show_error("Error", f"Error al cargar datos de inscripción: {str(e)}")
@@ -223,32 +301,45 @@ class InscripcionForm(BaseView):
         """Maneja la selección de estudiante"""
         try:
             selected_text = self.estudiante_var.get()
-            if not selected_text:
+            if not selected_text or not self.controller:
                 return
             
             # Extraer documento del texto seleccionado
+            if '(' not in selected_text or ')' not in selected_text:
+                return
+                
             documento = selected_text.split('(')[-1].split(')')[0]
             
             # Buscar estudiante
             estudiante = None
             for e in self.estudiantes:
-                if e.documento == documento:
+                if e and hasattr(e, 'documento') and e.documento == documento:
                     estudiante = e
                     break
             
             if estudiante:
                 # Mostrar información del estudiante
-                edad = self.controller.calculate_age(estudiante.fecha_nacimiento)
-                self.student_info_label.config(
-                    text=f"Correo: {estudiante.correo} | Edad: {edad} años",
-                    foreground='blue'
-                )
+                try:
+                    edad = self.controller.calculate_age(estudiante.fecha_nacimiento)
+                    self.student_info_label.config(
+                        text=f"Correo: {estudiante.correo} | Edad: {edad} años",
+                        foreground='blue'
+                    )
+                except:
+                    self.student_info_label.config(
+                        text=f"Correo: {estudiante.correo}",
+                        foreground='blue'
+                    )
                 
                 # Actualizar validación de créditos
                 self.update_credits_validation()
             
         except Exception as e:
             print(f"Error al seleccionar estudiante: {e}")
+            self.student_info_label.config(
+                text="Error al cargar información del estudiante",
+                foreground='red'
+            )
     
     def on_course_selected(self, event=None):
         """Maneja la selección de curso"""
@@ -258,12 +349,15 @@ class InscripcionForm(BaseView):
                 return
             
             # Extraer código del curso
+            if ' - ' not in selected_text:
+                return
+                
             codigo = selected_text.split(' - ')[0]
             
             # Buscar curso
             curso = None
             for c in self.cursos:
-                if c.codigo == codigo:
+                if c and hasattr(c, 'codigo') and c.codigo == codigo:
                     curso = c
                     break
             
@@ -279,6 +373,10 @@ class InscripcionForm(BaseView):
             
         except Exception as e:
             print(f"Error al seleccionar curso: {e}")
+            self.course_info_label.config(
+                text="Error al cargar información del curso",
+                foreground='red'
+            )
     
     def update_credits_validation(self):
         """Actualiza la validación de créditos"""
@@ -286,11 +384,17 @@ class InscripcionForm(BaseView):
             student_text = self.estudiante_var.get()
             course_text = self.curso_var.get()
             
-            if not student_text or not course_text:
+            if not student_text or not course_text or not self.controller:
                 self.credits_info_label.config(
                     text="Seleccione estudiante y curso para validar créditos",
                     foreground='blue'
                 )
+                return
+            
+            # Validar formato de textos
+            if '(' not in student_text or ')' not in student_text:
+                return
+            if ' - ' not in course_text:
                 return
             
             # Obtener estudiante y curso
@@ -299,13 +403,13 @@ class InscripcionForm(BaseView):
             
             estudiante = None
             for e in self.estudiantes:
-                if e.documento == documento:
+                if e and hasattr(e, 'documento') and e.documento == documento:
                     estudiante = e
                     break
             
             curso = None
             for c in self.cursos:
-                if c.codigo == codigo_curso:
+                if c and hasattr(c, 'codigo') and c.codigo == codigo_curso:
                     curso = c
                     break
             
@@ -360,29 +464,38 @@ class InscripcionForm(BaseView):
                 errors.append("La fecha debe estar en formato YYYY-MM-DD")
         
         # Validación de créditos (solo para nuevas inscripciones)
-        if not self.inscripcion and self.estudiante_var.get() and self.curso_var.get():
+        if not self.inscripcion and self.estudiante_var.get() and self.curso_var.get() and self.controller:
             try:
-                # Obtener IDs
-                documento = self.estudiante_var.get().split('(')[-1].split(')')[0]
-                codigo_curso = self.curso_var.get().split(' - ')[0]
+                # Validar formato
+                student_text = self.estudiante_var.get()
+                course_text = self.curso_var.get()
                 
-                estudiante = None
-                for e in self.estudiantes:
-                    if e.documento == documento:
-                        estudiante = e
-                        break
-                
-                if estudiante:
-                    puede, mensaje = self.controller.can_enroll_in_course(estudiante.id, codigo_curso, 20)
-                    if not puede:
-                        errors.append(mensaje)
-            except:
+                if '(' in student_text and ')' in student_text and ' - ' in course_text:
+                    # Obtener IDs
+                    documento = student_text.split('(')[-1].split(')')[0]
+                    codigo_curso = course_text.split(' - ')[0]
+                    
+                    estudiante = None
+                    for e in self.estudiantes:
+                        if e and hasattr(e, 'documento') and e.documento == documento:
+                            estudiante = e
+                            break
+                    
+                    if estudiante:
+                        puede, mensaje = self.controller.can_enroll_in_course(estudiante.id, codigo_curso, 20)
+                        if not puede:
+                            errors.append(mensaje)
+            except Exception as e:
                 errors.append("Error al validar límite de créditos")
         
         return errors
     
     def save(self):
         """Guarda la inscripción"""
+        if not self.controller:
+            self.show_error("Error", "No se pudo acceder al controlador")
+            return
+            
         # Validar formulario
         errors = self.validate_form()
         if errors:
@@ -391,14 +504,25 @@ class InscripcionForm(BaseView):
             return
         
         try:
+            # Validar formato de textos
+            student_text = self.estudiante_var.get()
+            course_text = self.curso_var.get()
+            
+            if '(' not in student_text or ')' not in student_text:
+                self.show_error("Error", "Formato de estudiante inválido")
+                return
+            if ' - ' not in course_text:
+                self.show_error("Error", "Formato de curso inválido")
+                return
+                
             # Obtener IDs
-            documento = self.estudiante_var.get().split('(')[-1].split(')')[0]
-            codigo_curso = self.curso_var.get().split(' - ')[0]
+            documento = student_text.split('(')[-1].split(')')[0]
+            codigo_curso = course_text.split(' - ')[0]
             
             # Buscar estudiante
             estudiante = None
             for e in self.estudiantes:
-                if e.documento == documento:
+                if e and hasattr(e, 'documento') and e.documento == documento:
                     estudiante = e
                     break
             
@@ -436,9 +560,11 @@ class InscripcionForm(BaseView):
     def cancel(self):
         """Cancela la operación"""
         self.result = False
-        self.window.destroy()
+        if self.window:
+            self.window.destroy()
     
     def show(self):
         """Muestra el formulario y retorna el resultado"""
-        self.window.wait_window()
+        if self.window:
+            self.window.wait_window()
         return self.result

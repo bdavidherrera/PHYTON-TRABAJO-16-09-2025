@@ -1,11 +1,21 @@
 codigo,nombre,creditos,docente
-MAT101,Cálculo Diferencial,4,Dr. Ana María López
-FIS101,Física Mecánica,4,Dr. Carlos Eduardo García
-QUI101,Química General,3,Dra. Patricia Méndez
-PRO101,Programación I,3,Ing. Miguel Ángel Ruiz
-EST101,Estadística Básica,3,Dr. Jorge Luis Hernández
-ING101,Inglés Técnico,2,Prof. Sandra Milena Castro
-MAT201,Cálculo Integral,4,Dr. Ana María López
-FIS201,Física Electromagnética,4,Dr. Carlos Eduardo García
-PRO201,Programación II,3,Ing. Miguel Ángel Ruiz
-EST201,Estadística Avanzada,3,Dr. Jorge Luis Hernández
+C01,Calculo Multivariable,4,Juan Melina
+C02,electromagnetismo,2,Manuel
+C03,Ingles 2,2,Tatiana
+C04,Programacion 1,3,Laura
+C05,Algebra Lineal,4,Juan Melina
+C06,Estadistica,3,Manuel
+C07,Ingles 1,2,Tatiana
+C08,Programacion 2,3,Laura
+C09,Fisica 1,4,Manuel
+C10,Fisica 2,4,Manuel
+C11,Quimica,3,Laura
+C12,Calculo 1,4,Juan Melina
+C13,Calculo 2,4,Juan Melina
+C14,Programacion 3,3,Laura
+C15,Ingles 3,2,Tatiana
+C16,Ingles 4,2,Tatiana
+C17,Base de Datos,3,Laura
+C18,Estructura de Datos,3,Laura
+C19,Redes de Computadoras,3,Laura
+C20,Sistemas Operativos,3,Laura
